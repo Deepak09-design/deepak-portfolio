@@ -1,0 +1,64 @@
+
+name: Deploy Portfolio to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate portfolio files
+        run: |
+          test -f index.html
+          test -f style.css
+          test -f script.js
+          test -f 404.html
+          test -f robots.txt
+          test -f .nojekyll
+          grep -q '<title>' index.html
+
+      - name: Prepare website
+        run: |
+          mkdir dist
+          cp index.html style.css script.js 404.html robots.txt .nojekyll dist/
+          if [ -f resume.pdf ]; then
+            cp resume.pdf dist/
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
